@@ -31,6 +31,7 @@ var createExcludeVolumesRaw []string
 var createOverwrite bool
 var createEncryptionCipherString string
 var createEncryptionKey string
+var createEncryptionKeyFile string
 var createCompressionAlgorithmString string
 var createConcurrency int
 
@@ -45,6 +46,10 @@ var createCmd = &cobra.Command{
 		}
 
 		if err := createpxi.CheckEnvironment(); err != nil {
+			return err
+		}
+		encryptionKey, err := resolveEncryptionKey(createEncryptionKey, createEncryptionKeyFile)
+		if err != nil {
 			return err
 		}
 
@@ -62,6 +67,14 @@ var createCmd = &cobra.Command{
 			if !compressionAlgorithm.Valid() {
 				return fmt.Errorf("Invalid compression algorithm: %s. Supported: %s.", createCompressionAlgorithmString, strings.Join(pxi.CompressionAlgorithmsStrings, ", "))
 			}
+		}
+
+		// Ensure that if a cipher is specified, a key is also provided, and vice versa
+		if encryptionCipher == "" && encryptionKey != "" {
+			return fmt.Errorf("key specified without cipher")
+		}
+		if encryptionCipher != "" && encryptionKey == "" {
+			return fmt.Errorf("cipher specified without key")
 		}
 
 		configBytes, err := os.ReadFile(createConfigPath)
@@ -89,6 +102,10 @@ var createCmd = &cobra.Command{
 			createOutputPath = configJson.Name + ".pxi"
 		}
 
+		if err := createpxi.CheckEnvironment(); err != nil {
+			return err
+		}
+
 		fmt.Fprintln(cmd.ErrOrStderr(), "Creating Pextra Image:", createOutputPath)
 		options := createpxi.CreatePXIOptions{
 			Instance:             configJson,
@@ -96,7 +113,7 @@ var createCmd = &cobra.Command{
 			ExcludeVolumes:       createExcludeVolumes,
 			Overwrite:            createOverwrite,
 			EncryptionCipher:     encryptionCipher,
-			EncryptionKey:        createEncryptionKey,
+			EncryptionKey:        encryptionKey,
 			CompressionAlgorithm: compressionAlgorithm,
 			Concurrency:          createConcurrency,
 		}
@@ -117,8 +134,9 @@ func init() {
 	createCmd.Flags().StringVarP(&createEncryptionCipherString, "cipher", "", "", fmt.Sprintf("Encryption cipher to use for the Pextra Image. If not specified, no encryption will be applied. Requires --key to be specified. Supported: %s", strings.Join(pxi.EncryptionCiphersStrings, ", ")))
 	createCmd.RegisterFlagCompletionFunc("cipher", cobra.FixedCompletions(pxi.EncryptionCiphersStrings, cobra.ShellCompDirectiveNoFileComp))
 
-	createCmd.Flags().StringVarP(&createEncryptionKey, "key", "", "", "Encryption key to use for the Pextra Image. Requires --cipher to be specified")
-	createCmd.MarkFlagsRequiredTogether("cipher", "key")
+	createCmd.Flags().StringVarP(&createEncryptionKey, "key", "", "", "Encryption key to use for the Pextra Image. Requires --cipher to be specified. Mutually exclusive with --key-file")
+	createCmd.Flags().StringVarP(&createEncryptionKeyFile, "key-file", "", "", "Path to a file containing the encryption key to use for the Pextra Image. Requires --cipher to be specified. Mutually exclusive with --key")
+	createCmd.MarkFlagsMutuallyExclusive("key", "key-file")
 
 	createCmd.Flags().StringVarP(&createCompressionAlgorithmString, "compression", "", "zstd", fmt.Sprintf("Compression algorithm to use for the Pextra Image. Supported: %s", strings.Join(pxi.CompressionAlgorithmsStrings, ", ")))
 	createCmd.RegisterFlagCompletionFunc("compression", cobra.FixedCompletions(pxi.CompressionAlgorithmsStrings, cobra.ShellCompDirectiveNoFileComp))

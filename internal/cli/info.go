@@ -26,6 +26,7 @@ import (
 
 var infoJsonOutput bool
 var infoEncryptionKey string
+var infoEncryptionKeyFile string
 var infoOnlyHeader bool
 
 var infoCmd = &cobra.Command{
@@ -37,15 +38,18 @@ var infoCmd = &cobra.Command{
 		if err := createpxi.CheckEnvironment(); err != nil {
 			return err
 		}
+		encryptionKey, err := resolveEncryptionKey(infoEncryptionKey, infoEncryptionKeyFile)
+		if err != nil {
+			return err
+		}
 
 		pxiPath := args[0]
 
 		var toPrint fmt.Stringer
-		var err error
 		if infoOnlyHeader {
 			toPrint, err = readpxi.ReadPXIHeader(pxiPath)
 		} else {
-			toPrint, err = readpxi.ReadPXI(pxiPath, infoEncryptionKey)
+			toPrint, err = readpxi.ReadPXI(pxiPath, encryptionKey)
 		}
 		if err != nil {
 			return err
@@ -66,7 +70,11 @@ var infoCmd = &cobra.Command{
 
 func init() {
 	infoCmd.Flags().BoolVarP(&infoJsonOutput, "json", "j", false, "Output information in JSON format")
-	infoCmd.Flags().StringVarP(&infoEncryptionKey, "key", "k", "", "Encryption key for the PXI file")
+
+	infoCmd.Flags().StringVarP(&infoEncryptionKey, "key", "k", "", "Encryption key for the PXI file. Mutually exclusive with --key-file")
+	infoCmd.Flags().StringVarP(&infoEncryptionKeyFile, "key-file", "", "", "Path to a file containing the encryption key for the PXI file. Mutually exclusive with --key")
+	infoCmd.MarkFlagsMutuallyExclusive("key", "key-file")
+
 	infoCmd.Flags().BoolVarP(&infoOnlyHeader, "header", "H", false, "Only display the header information of the PXI file; encryption key is ignored")
 	rootCmd.AddCommand(infoCmd)
 }

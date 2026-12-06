@@ -25,6 +25,8 @@ import (
 
 	"github.com/PextraCloud/pxitool/internal/dar"
 	"github.com/PextraCloud/pxitool/internal/testutils"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // darStub is a shell script that simulates the behavior of the dar tool for testing purposes.
@@ -51,25 +53,39 @@ for a in "$@"; do
 done
 exit 0`
 
+// qemuImgStub simulates the qemu-img tool for testing purposes.
+const qemuImgStub = `#!/bin/sh
+exit 0`
+
 func resetCLIFlags() {
+	// For mutually exclusive flags, we need to reset the "Changed" state of all flags before each test
+	for _, c := range []*cobra.Command{rootCmd, createCmd, infoCmd, restoreCmd} {
+		for _, fs := range []*pflag.FlagSet{c.Flags(), c.PersistentFlags()} {
+			fs.VisitAll(func(f *pflag.Flag) { f.Changed = false })
+		}
+	}
+
 	// create
 	createConfigPath = ""
 	createExcludeVolumesRaw = nil
 	createOverwrite = false
 	createEncryptionCipherString = ""
 	createEncryptionKey = ""
+	createEncryptionKeyFile = ""
 	createCompressionAlgorithmString = ""
 	createConcurrency = 1
 
 	// info
 	infoJsonOutput = false
 	infoEncryptionKey = ""
+	infoEncryptionKeyFile = ""
 	infoOnlyHeader = false
 
 	// restore
 	restoreVolumeMap = nil
 	restoreConfigOutput = ""
 	restoreEncryptionKey = ""
+	restoreEncryptionKeyFile = ""
 	restoreConcurrency = 1
 
 	// root
@@ -235,6 +251,82 @@ func TestCreateCipherWithoutKey(t *testing.T) {
 	assertStderrContains(t, r, "cipher specified without key")
 }
 
+func TestCreateKeyAndKeyFileMutuallyExclusive(t *testing.T) {
+	dir := t.TempDir()
+	cfg := writeConfig(t, dir, nil)
+	keyFile := filepath.Join(dir, "key")
+	if err := os.WriteFile(keyFile, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := runCLI(t, dir, "create", "-c", cfg, "--cipher", "aes256", "--key", "k", "--key-file", keyFile)
+	assertCode(t, r, 1)
+	assertStderrContains(t, r, "if any flags in the group [key key-file] are set none of the others can be")
+}
+
+func TestCreateKeyFileMissing(t *testing.T) {
+	dir := t.TempDir()
+	cfg := writeConfig(t, dir, nil)
+	r := runCLI(t, dir, "create", "-c", cfg, "--cipher", "aes256", "--key-file", filepath.Join(dir, "nope"))
+	assertCode(t, r, 1)
+	assertStderrContains(t, r, "failed to read key file")
+}
+
+func TestCreateKeyWithoutCipher(t *testing.T) {
+	dir := t.TempDir()
+	cfg := writeConfig(t, dir, nil)
+	for _, args := range [][]string{
+		{"--key", "k"},
+		{"--key-file", writeKeyFile(t, dir, "k")},
+	} {
+		r := runCLI(t, dir, append([]string{"create", "-c", cfg}, args...)...)
+		assertCode(t, r, 1)
+		assertStderrContains(t, r, "key specified without cipher")
+	}
+}
+
+func TestCreateWithKeyFile(t *testing.T) {
+	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", "#!/bin/sh\nexit 0")
+	workDir := t.TempDir()
+	cfg := writeConfig(t, workDir, nil)
+	keyFile := writeKeyFile(t, workDir, "secret\n")
+	r := runCLI(t, workDir, "create", "-c", cfg, "--cipher", "aes256", "--key-file", keyFile)
+	assertCode(t, r, 0)
+	assertStderrContains(t, r, "Creating Pextra Image: instance-1.pxi")
+}
+
+func writeKeyFile(t *testing.T, dir, content string) string {
+	t.Helper()
+	p := filepath.Join(dir, "encryption.key")
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestInfoKeyAndKeyFileMutuallyExclusive(t *testing.T) {
+	dir := t.TempDir()
+	keyFile := writeKeyFile(t, dir, "secret")
+	r := runCLI(t, dir, "info", "some.pxi", "-k", "k", "--key-file", keyFile)
+	assertCode(t, r, 1)
+	assertStderrContains(t, r, "if any flags in the group [key key-file] are set none of the others can be")
+}
+
+func TestRestoreKeyAndKeyFileMutuallyExclusive(t *testing.T) {
+	dir := t.TempDir()
+	keyFile := writeKeyFile(t, dir, "secret")
+	r := runCLI(t, dir, "restore", "some.pxi", "-o", "out.json", "-k", "k", "--key-file", keyFile)
+	assertCode(t, r, 1)
+	assertStderrContains(t, r, "if any flags in the group [key key-file] are set none of the others can be")
+}
+
+func TestRestoreKeyFileMissing(t *testing.T) {
+	dir := t.TempDir()
+	r := runCLI(t, dir, "restore", "some.pxi", "-o", "out.json", "--key-file", filepath.Join(dir, "nope"))
+	assertCode(t, r, 1)
+	assertStderrContains(t, r, "failed to read key file")
+}
+
 func TestCreateMissingConfigFile(t *testing.T) {
 	dir := t.TempDir()
 	r := runCLI(t, dir, "create", "-c", filepath.Join(dir, "nope.json"))
@@ -254,6 +346,8 @@ func TestCreateInvalidJSON(t *testing.T) {
 }
 
 func TestCreateInvalidInstance(t *testing.T) {
+	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	dir := t.TempDir()
 	cfg := writeConfig(t, dir, func(m map[string]any) { m["name"] = "" })
 	r := runCLI(t, dir, "create", "-c", cfg)
@@ -262,6 +356,8 @@ func TestCreateInvalidInstance(t *testing.T) {
 }
 
 func TestCreateDuplicateExclude(t *testing.T) {
+	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	dir := t.TempDir()
 	cfg := writeConfig(t, dir, addVolume(map[string]any{
 		"id": "vol1", "type": "directory", "storage_pool_id": "pool-1", "path": "missing.raw", "size_bytes": 1,
@@ -272,6 +368,8 @@ func TestCreateDuplicateExclude(t *testing.T) {
 }
 
 func TestCreateMissingVolumeSource(t *testing.T) {
+	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	dir := t.TempDir()
 	cfg := writeConfig(t, dir, addVolume(map[string]any{
 		"id": "vol1", "type": "directory", "storage_pool_id": "pool-1", "path": filepath.Join(dir, "missing.raw"), "size_bytes": 1,
@@ -282,6 +380,8 @@ func TestCreateMissingVolumeSource(t *testing.T) {
 }
 
 func TestCreateDefaultOutput(t *testing.T) {
+	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	workDir := t.TempDir()
 	cfg := writeConfig(t, workDir, nil)
 	r := runCLI(t, workDir, "create", "-c", cfg)
@@ -293,6 +393,8 @@ func TestCreateDefaultOutput(t *testing.T) {
 }
 
 func TestCreateHappyPathExplicitOutput(t *testing.T) {
+	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	workDir := t.TempDir()
 	cfg := writeConfig(t, workDir, nil)
 	r := runCLI(t, workDir, "create", "-c", cfg, "out.pxi")
@@ -333,6 +435,7 @@ func TestInfoMissingTools(t *testing.T) {
 
 func TestInfoHeader(t *testing.T) {
 	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	workDir := t.TempDir()
 	p := filepath.Join(workDir, "some.pxi")
 	if err := os.WriteFile(p, []byte("stub"), 0o644); err != nil {
@@ -346,6 +449,7 @@ func TestInfoHeader(t *testing.T) {
 
 func TestInfoHeaderJSON(t *testing.T) {
 	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	workDir := t.TempDir()
 	p := filepath.Join(workDir, "some.pxi")
 	if err := os.WriteFile(p, []byte("stub"), 0o644); err != nil {
@@ -364,6 +468,7 @@ func TestInfoHeaderJSON(t *testing.T) {
 
 func TestInfoReadFailure(t *testing.T) {
 	testutils.StubScript(t, "dar", darStub)
+	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	workDir := t.TempDir()
 	p := filepath.Join(workDir, "some.pxi")
 	if err := os.WriteFile(p, []byte("stub"), 0o644); err != nil {
