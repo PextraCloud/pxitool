@@ -23,25 +23,25 @@ import (
 	"path"
 )
 
-// backupLXCRootfsVolume backs up an LXC container rootfs (a directory) by streaming it with `tar` into the destination
+// backupRootfsVolume backs up a container rootfs (a directory) by streaming it with `tar` into the destination
 // file.
-func backupLXCRootfsVolume(sourcePath, volumeID, workingDirectory string) (string, error) {
+func backupRootfsVolume(sourcePath, volumeID, workingDirectory string) (string, error) {
 	// Clean and validate sourcePath
 	sourcePath = path.Clean(sourcePath)
 	if !isFilesystemPath(sourcePath) {
-		return "", fmt.Errorf("lxc rootfs: source path is not a valid filesystem path: %s", sourcePath)
+		return "", fmt.Errorf("rootfs: source path is not a valid filesystem path: %s", sourcePath)
 	} else if fi, err := os.Stat(sourcePath); err != nil {
-		return "", fmt.Errorf("lxc rootfs: failed to stat source %s: %w", sourcePath, err)
+		return "", fmt.Errorf("rootfs: failed to stat source %s: %w", sourcePath, err)
 	} else if !fi.IsDir() {
 		// Avoid archiving a non-directory (e.g. file, symlink, block device)
-		return "", fmt.Errorf("lxc rootfs: source %s is not a directory", sourcePath)
+		return "", fmt.Errorf("rootfs: source %s is not a directory", sourcePath)
 	}
 
 	// Create destination file in working directory
 	destination := path.Join(workingDirectory, volumeID)
 	dest, err := os.Create(destination)
 	if err != nil {
-		return "", fmt.Errorf("lxc rootfs: failed to create destination %s: %w", destination, err)
+		return "", fmt.Errorf("rootfs: failed to create destination %s: %w", destination, err)
 	}
 	defer dest.Close()
 
@@ -69,7 +69,7 @@ func backupLXCRootfsVolume(sourcePath, volumeID, workingDirectory string) (strin
 			// Unexpected error, return
 			// This may cause dest.Close() to fail, but we ignore that error anyways
 			os.Remove(destination)
-			return "", fmt.Errorf("lxc rootfs: tar failed: %w", err)
+			return "", fmt.Errorf("rootfs: tar failed: %w", err)
 		}
 
 		exitCode := cmd.ProcessState.ExitCode()
@@ -81,7 +81,7 @@ func backupLXCRootfsVolume(sourcePath, volumeID, workingDirectory string) (strin
 		// tar exited with 2 (fatal error), clean
 		// This may cause dest.Close() to fail, but we ignore that error anyways
 		os.Remove(destination)
-		return "", fmt.Errorf("lxc rootfs: tar failed: %w", err)
+		return "", fmt.Errorf("rootfs: tar failed: %w", err)
 	}
 	return destination, nil
 }

@@ -42,7 +42,7 @@ var restoreCmd = &cobra.Command{
 		"  lvm:          /dev/<vg>/<lv> to create/replace, or <vg> to reuse the source LV name in the given VG\n" +
 		"  zfs:          dataset name (e.g. tank/vm-1/root), created/replaced by zfs recv\n" +
 		"  rbd:          <pool>/<image> to create/replace\n" +
-		"  lxc_rootfs:   directory for the rootfs (replaced wholesale if present)",
+		"  rootfs:       directory for the rootfs (replaced wholesale if present)",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		filePath := restorePXIPath
 		if restoreConcurrency < 1 {

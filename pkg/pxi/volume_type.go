@@ -27,17 +27,17 @@ const (
 	VolumeTypeZFS VolumeType = "zfs"
 	// VolumeTypeRBD represents a RBD volume.
 	VolumeTypeRBD VolumeType = "rbd"
-	// VolumeTypeLXCRootfs represents a LXC rootfs stored in a filesystem.
-	VolumeTypeLXCRootfs VolumeType = "lxc_rootfs"
+	// VolumeTypeRootfs represents a rootfs (e.g. for LXC) stored in a filesystem.
+	VolumeTypeRootfs VolumeType = "rootfs"
 )
 
 // VolumeTypes is a list of supported volume types.
-var VolumeTypes = []VolumeType{VolumeTypeDirectory, VolumeTypeLVM, VolumeTypeZFS, VolumeTypeRBD, VolumeTypeLXCRootfs}
+var VolumeTypes = []VolumeType{VolumeTypeDirectory, VolumeTypeLVM, VolumeTypeZFS, VolumeTypeRBD, VolumeTypeRootfs}
 
 // Valid checks if the volume type is valid.
 func (c VolumeType) Valid() bool {
 	switch c {
-	case VolumeTypeDirectory, VolumeTypeLVM, VolumeTypeZFS, VolumeTypeRBD, VolumeTypeLXCRootfs:
+	case VolumeTypeDirectory, VolumeTypeLVM, VolumeTypeZFS, VolumeTypeRBD, VolumeTypeRootfs:
 		return true
 	default:
 		return false

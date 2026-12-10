@@ -32,8 +32,8 @@ func BackupVolume(sourcePath string, volumeID string, volumeType pxi.VolumeType,
 		return backupZFSVolume(sourcePath, volumeID, workingDirectory)
 	case pxi.VolumeTypeRBD:
 		return backupRBDVolume(sourcePath, volumeID, workingDirectory)
-	case pxi.VolumeTypeLXCRootfs:
-		return backupLXCRootfsVolume(sourcePath, volumeID, workingDirectory)
+	case pxi.VolumeTypeRootfs:
+		return backupRootfsVolume(sourcePath, volumeID, workingDirectory)
 	default:
 		return "", fmt.Errorf("unsupported volume type: %s", volumeType)
 	}

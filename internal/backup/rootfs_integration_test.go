@@ -29,9 +29,9 @@ import (
 	"github.com/PextraCloud/pxitool/internal/testutils"
 )
 
-// lxcTestRootfs builds a throwaway rootfs directory tree with a known contents marker file and registers cleanup.
+// testRootfs builds a throwaway rootfs directory tree with a known contents marker file and registers cleanup.
 // Returns the rootfs path.
-func lxcTestRootfs(t *testing.T) string {
+func testRootfs(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	for _, rel := range []string{"etc", "var/lib", "sub"} {
@@ -39,14 +39,14 @@ func lxcTestRootfs(t *testing.T) string {
 			t.Fatalf("mkdir %s: %v", rel, err)
 		}
 	}
-	if err := os.WriteFile(path.Join(dir, "marker.txt"), []byte("pxitool2 lxc rootfs test data"), 0644); err != nil {
+	if err := os.WriteFile(path.Join(dir, "marker.txt"), []byte("pxitool2 rootfs test data"), 0644); err != nil {
 		t.Fatalf("write marker: %v", err)
 	}
 	return dir
 }
 
-func TestBackupLXCRootfsVolume_SourceMissing(t *testing.T) {
-	_, err := backupLXCRootfsVolume(path.Join(t.TempDir(), "nope"), "vol1", t.TempDir())
+func TestBackupRootfsVolume_SourceMissing(t *testing.T) {
+	_, err := backupRootfsVolume(path.Join(t.TempDir(), "nope"), "vol1", t.TempDir())
 	if err == nil {
 		t.Fatal("expected error for missing source")
 	}
@@ -55,12 +55,12 @@ func TestBackupLXCRootfsVolume_SourceMissing(t *testing.T) {
 	}
 }
 
-func TestBackupLXCRootfsVolume_SourceNotADir(t *testing.T) {
+func TestBackupRootfsVolume_SourceNotADir(t *testing.T) {
 	file := path.Join(t.TempDir(), "afile")
 	if err := os.WriteFile(file, []byte("x"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := backupLXCRootfsVolume(file, "vol1", t.TempDir())
+	_, err := backupRootfsVolume(file, "vol1", t.TempDir())
 	if err == nil {
 		t.Fatal("expected error for non-directory source")
 	}
@@ -69,26 +69,26 @@ func TestBackupLXCRootfsVolume_SourceNotADir(t *testing.T) {
 	}
 }
 
-func TestBackupLXCRootfsVolume_TarExitsOne_Success(t *testing.T) {
-	src := lxcTestRootfs(t)
+func TestBackupRootfsVolume_TarExitsOne_Success(t *testing.T) {
+	src := testRootfs(t)
 	workdir := t.TempDir()
 	testutils.StubExit(t, "tar", 1) // simulate tar exit 1 (non-fatal)
 
-	dest, err := backupLXCRootfsVolume(src, "vol1", workdir)
+	dest, err := backupRootfsVolume(src, "vol1", workdir)
 	if err != nil {
-		t.Fatalf("backupLXCRootfsVolume() error = %v, want success for non-fatal tar exit 1", err)
+		t.Fatalf("backupRootfsVolume() error = %v, want success for non-fatal tar exit 1", err)
 	}
 	if _, err := os.Stat(dest); err != nil {
 		t.Errorf("destination missing: %v", err)
 	}
 }
 
-func TestBackupLXCRootfsVolume_TarFails_RemovesPartialDest(t *testing.T) {
-	src := lxcTestRootfs(t)
+func TestBackupRootfsVolume_TarFails_RemovesPartialDest(t *testing.T) {
+	src := testRootfs(t)
 	workdir := t.TempDir()
 	testutils.StubExit(t, "tar", 2) // simulate tar exit 2 (fatal)
 
-	_, err := backupLXCRootfsVolume(src, "vol1", workdir)
+	_, err := backupRootfsVolume(src, "vol1", workdir)
 	if err == nil {
 		t.Fatal("expected error on tar failure")
 	}
@@ -102,13 +102,13 @@ func TestBackupLXCRootfsVolume_TarFails_RemovesPartialDest(t *testing.T) {
 	}
 }
 
-func TestBackupLXCRootfsVolume_Success(t *testing.T) {
-	src := lxcTestRootfs(t)
+func TestBackupRootfsVolume_Success(t *testing.T) {
+	src := testRootfs(t)
 	workdir := t.TempDir()
 
-	dest, err := backupLXCRootfsVolume(src, "vol1", workdir)
+	dest, err := backupRootfsVolume(src, "vol1", workdir)
 	if err != nil {
-		t.Fatalf("backupLXCRootfsVolume() error = %v", err)
+		t.Fatalf("backupRootfsVolume() error = %v", err)
 	}
 	if want := path.Join(workdir, "vol1"); dest != want {
 		t.Errorf("dest = %q, want %q", dest, want)
@@ -121,13 +121,13 @@ func TestBackupLXCRootfsVolume_Success(t *testing.T) {
 		}
 	}
 	got := tarExtract(t, dest, "./marker.txt")
-	if !bytes.Equal(got, []byte("pxitool2 lxc rootfs test data")) {
+	if !bytes.Equal(got, []byte("pxitool2 rootfs test data")) {
 		t.Errorf("marker contents = %q, want the test marker", got)
 	}
 }
 
-func TestBackupLXCRootfsVolume_LiveConcurrentWriters(t *testing.T) {
-	src := lxcTestRootfs(t)
+func TestBackupRootfsVolume_LiveConcurrentWriters(t *testing.T) {
+	src := testRootfs(t)
 	marker := path.Join(src, "marker.txt")
 
 	// Deterministic pattern; the writer rewrites whole 4K-aligned blocks with this identical pattern.
@@ -166,11 +166,11 @@ func TestBackupLXCRootfsVolume_LiveConcurrentWriters(t *testing.T) {
 		}
 	}()
 
-	dest, err := backupLXCRootfsVolume(src, "vol1", t.TempDir())
+	dest, err := backupRootfsVolume(src, "vol1", t.TempDir())
 	close(stop)
 	wg.Wait()
 	if err != nil {
-		t.Fatalf("backupLXCRootfsVolume() under live I/O: %v", err)
+		t.Fatalf("backupRootfsVolume() under live I/O: %v", err)
 	}
 
 	names := tarList(t, dest)

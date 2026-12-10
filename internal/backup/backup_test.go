@@ -25,9 +25,9 @@ import (
 )
 
 func TestBackupVolume(t *testing.T) {
-	// For "lxc rootfs not a dir" case
-	lxcNotDirCase := path.Join(t.TempDir(), "file.txt")
-	if err := os.WriteFile(lxcNotDirCase, []byte("not a dir"), 0644); err != nil {
+	// For "rootfs not a dir" case
+	notDirCase := path.Join(t.TempDir(), "file.txt")
+	if err := os.WriteFile(notDirCase, []byte("not a dir"), 0644); err != nil {
 		t.Fatal(err)
 	}
 	// For "qemu not a file" (directory) case
@@ -48,9 +48,9 @@ func TestBackupVolume(t *testing.T) {
 		{"lvm", pxi.VolumeTypeLVM, "not-a-valid-path", "unsupported LVM volume path"},
 		{"zfs", pxi.VolumeTypeZFS, "not-a-valid-path", "invalid ZFS zvol path"},
 		{"rbd", pxi.VolumeTypeRBD, "not-a-valid-path", "unsupported RBD image path"},
-		{"lxc rootfs", pxi.VolumeTypeLXCRootfs, "/pxitool-test-nonexistent-dir", "failed to stat source"},
-		{"lxc rootfs invalid path", pxi.VolumeTypeLXCRootfs, "not-a-valid-path", "source path is not a valid filesystem path"},
-		{"lxc rootfs not a dir", pxi.VolumeTypeLXCRootfs, lxcNotDirCase, "is not a directory"},
+		{"rootfs", pxi.VolumeTypeRootfs, "/pxitool-test-nonexistent-dir", "failed to stat source"},
+		{"rootfs invalid path", pxi.VolumeTypeRootfs, "not-a-valid-path", "source path is not a valid filesystem path"},
+		{"rootfs not a dir", pxi.VolumeTypeRootfs, notDirCase, "is not a directory"},
 		{"unsupported volume type", pxi.VolumeType("foo"), "/pxitool-test-nonexistent-file", "unsupported volume type"},
 	}
 

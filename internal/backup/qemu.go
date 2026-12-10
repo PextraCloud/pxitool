@@ -27,7 +27,7 @@ import (
 )
 
 // isFilesystemPath reports whether p is a valid filesystem path.
-// Also used by lxc_rootfs.go.
+// Also used by rootfs.go.
 func isFilesystemPath(p string) bool {
 	if p == "." || p == "/" {
 		// Empty or root paths not allowed
