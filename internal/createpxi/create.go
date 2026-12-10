@@ -16,6 +16,8 @@ limitations under the License.
 package createpxi
 
 import (
+	"strings"
+
 	"github.com/PextraCloud/pxitool/internal/dar"
 	"github.com/PextraCloud/pxitool/pkg/pxi"
 )
@@ -34,8 +36,11 @@ func createPXI(options CreatePXIOptions, workingDirectory string, files []string
 		darCompression = "gzip"
 	}
 
+	// Strip ".1.dar" from the output path if it exists, since dar.Create will append ".1.dar" to the output path.
+	// If we don't strip it, the output path will end up being "output.1.dar.1.dar".
+	outputPath := strings.TrimSuffix(options.OutputPath, ".1.dar")
 	opts := dar.CreateOptions{
-		OutputBasename: options.OutputPath,
+		OutputBasename: outputPath,
 		RootDir:        workingDirectory,
 		Overwrite:      options.Overwrite,
 		Files:          files,
