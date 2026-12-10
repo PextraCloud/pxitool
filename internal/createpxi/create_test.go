@@ -105,6 +105,54 @@ func TestCreatePXIFunction(t *testing.T) {
 	}
 }
 
+func TestCreatePXIOutputPathSuffixTrimming(t *testing.T) {
+	tests := []struct {
+		name           string
+		outputBasename string
+		wantBasename   string
+	}{
+		{
+			name:           "trims .1.dar suffix",
+			outputBasename: "out.pxi.1.dar",
+			wantBasename:   "out.pxi",
+		},
+		{
+			name:           "keeps path without .1.dar suffix",
+			outputBasename: "out.pxi",
+			wantBasename:   "out.pxi",
+		},
+		{
+			name:           "only trims one trailing .1.dar",
+			outputBasename: "out.pxi.1.dar.1.dar",
+			wantBasename:   "out.pxi.1.dar",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logFile := setupDar(t)
+			dir := t.TempDir()
+			outputPath := filepath.Join(dir, tt.outputBasename)
+			opts := CreatePXIOptions{OutputPath: outputPath}
+			err := createPXI(opts, t.TempDir(), []string{pxi.ManifestFileName})
+			if err != nil {
+				t.Fatalf("createPXI() error = %v", err)
+			}
+
+			// The basename is passed to dar via the -c flag.
+			tokens := argsTokens(t, logFile)
+			idx := slices.Index(tokens, "-c")
+			if idx < 0 || idx+1 >= len(tokens) {
+				t.Fatalf("dar args %v missing output basename after -c", tokens)
+			}
+			got := tokens[idx+1]
+			if filepath.Base(got) != tt.wantBasename {
+				t.Errorf("dar output basename = %q, want %q", filepath.Base(got), tt.wantBasename)
+			}
+		})
+	}
+}
+
 func TestCreatePXIErrorCases(t *testing.T) {
 	t.Run("key without valid cipher", func(t *testing.T) {
 		setupDar(t)
