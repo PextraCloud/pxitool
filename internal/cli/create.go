@@ -27,6 +27,7 @@ import (
 )
 
 var createConfigPath string
+var createOutputPath string
 var createExcludeVolumesRaw []string
 var createOverwrite bool
 var createEncryptionCipherString string
@@ -36,9 +37,9 @@ var createCompressionAlgorithmString string
 var createConcurrency int
 
 var createCmd = &cobra.Command{
-	Use:     "create [file]",
-	Args:    cobra.MaximumNArgs(1),
-	Example: "  # Write to a file\n  pxitool create -c /path/to/config.json /path/to/output.pxi\n\n  # Write to stdout\n  pxitool create -c /path/to/config.json -",
+	Use:     "create",
+	Args:    cobra.NoArgs,
+	Example: "  # Write to a file\n  pxitool create -c /path/to/config.json -o /path/to/output.pxi\n\n  # Write to stdout\n  pxitool create -c /path/to/config.json -o -",
 	Short:   "Create a new Pextra Image (PXI)",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if createConcurrency < 1 {
@@ -94,10 +95,6 @@ var createCmd = &cobra.Command{
 		}
 
 		// Use instance name if output filename not specified
-		createOutputPath := ""
-		if len(args) > 0 {
-			createOutputPath = args[0]
-		}
 		if createOutputPath == "" {
 			createOutputPath = configJson.Name + ".pxi"
 		}
@@ -128,6 +125,9 @@ func init() {
 	createCmd.Flags().StringVarP(&createConfigPath, "config", "c", "", "Path to the JSON configuration file for the Pextra Image")
 	createCmd.MarkFlagRequired("config")
 	createCmd.MarkFlagFilename("config", "json")
+
+	createCmd.Flags().StringVarP(&createOutputPath, "output", "o", "", "Path to the output PXI file. If not specified, defaults to <instance name>.pxi")
+	createCmd.MarkFlagFilename("output", "pxi.1.dar")
 
 	createCmd.Flags().StringSliceVarP(&createExcludeVolumesRaw, "exclude", "e", nil, "Specify volumes IDs to exclude from the Pextra Image")
 

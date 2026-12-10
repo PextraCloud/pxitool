@@ -22,6 +22,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var restorePXIPath string
 var restoreVolumeMap map[string]string
 var restoreConfigOutput string
 var restoreEncryptionKey string
@@ -29,9 +30,9 @@ var restoreEncryptionKeyFile string
 var restoreConcurrency int
 
 var restoreCmd = &cobra.Command{
-	Use:     "restore <file>",
-	Args:    cobra.ExactArgs(1),
-	Example: "  # Restore a file-backed volume and an LVM volume\n  pxitool restore /path/to/backup.pxi -V vol-123=/var/lib/pxi/vol-123.qcow2 -V vol-456=/dev/vg1/vol-456 -o /path/to/config/output.json",
+	Use:     "restore",
+	Args:    cobra.NoArgs,
+	Example: "  # Restore a file-backed volume and an LVM volume\n  pxitool restore -i /path/to/backup.pxi -V vol-123=/var/lib/pxi/vol-123.qcow2 -V vol-456=/dev/vg1/vol-456 -o /path/to/config/output.json",
 	Short:   "Restore data from a backup",
 	Long: "This command restores data from a previously created backup.\n\n" +
 		"The -V flag maps each volume ID to its destination on this host. A\n" +
@@ -43,7 +44,7 @@ var restoreCmd = &cobra.Command{
 		"  rbd:          <pool>/<image> to create/replace\n" +
 		"  lxc_rootfs:   directory for the rootfs (replaced wholesale if present)",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		filePath := args[0]
+		filePath := restorePXIPath
 		if restoreConcurrency < 1 {
 			return fmt.Errorf("Concurrency must be at least 1")
 		}
@@ -72,6 +73,10 @@ var restoreCmd = &cobra.Command{
 }
 
 func init() {
+	restoreCmd.Flags().StringVarP(&restorePXIPath, "input", "i", "", "Path to the PXI file to restore from")
+	restoreCmd.MarkFlagRequired("input")
+	restoreCmd.MarkFlagFilename("input", "pxi.1.dar")
+
 	restoreCmd.Flags().StringToStringVarP(&restoreVolumeMap, "volume-map", "V", nil, "Specify volume ID to restore path mapping, the storage type must match the backup, e.g., vol-123=/dev/vg1/vol-123")
 
 	restoreCmd.Flags().StringVarP(&restoreConfigOutput, "config-output", "o", "", "Specify the output path for the restored JSON configuration file")

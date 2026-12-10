@@ -67,6 +67,7 @@ func resetCLIFlags() {
 
 	// create
 	createConfigPath = ""
+	createOutputPath = ""
 	createExcludeVolumesRaw = nil
 	createOverwrite = false
 	createEncryptionCipherString = ""
@@ -76,12 +77,14 @@ func resetCLIFlags() {
 	createConcurrency = 1
 
 	// info
+	infoPxiPath = ""
 	infoJsonOutput = false
 	infoEncryptionKey = ""
 	infoEncryptionKeyFile = ""
 	infoOnlyHeader = false
 
 	// restore
+	restorePXIPath = ""
 	restoreVolumeMap = nil
 	restoreConfigOutput = ""
 	restoreEncryptionKey = ""
@@ -307,7 +310,7 @@ func writeKeyFile(t *testing.T, dir, content string) string {
 func TestInfoKeyAndKeyFileMutuallyExclusive(t *testing.T) {
 	dir := t.TempDir()
 	keyFile := writeKeyFile(t, dir, "secret")
-	r := runCLI(t, dir, "info", "some.pxi", "-k", "k", "--key-file", keyFile)
+	r := runCLI(t, dir, "info", "-i", "some.pxi", "-k", "k", "--key-file", keyFile)
 	assertCode(t, r, 1)
 	assertStderrContains(t, r, "if any flags in the group [key key-file] are set none of the others can be")
 }
@@ -315,14 +318,14 @@ func TestInfoKeyAndKeyFileMutuallyExclusive(t *testing.T) {
 func TestRestoreKeyAndKeyFileMutuallyExclusive(t *testing.T) {
 	dir := t.TempDir()
 	keyFile := writeKeyFile(t, dir, "secret")
-	r := runCLI(t, dir, "restore", "some.pxi", "-o", "out.json", "-k", "k", "--key-file", keyFile)
+	r := runCLI(t, dir, "restore", "-i", "some.pxi", "-o", "out.json", "-k", "k", "--key-file", keyFile)
 	assertCode(t, r, 1)
 	assertStderrContains(t, r, "if any flags in the group [key key-file] are set none of the others can be")
 }
 
 func TestRestoreKeyFileMissing(t *testing.T) {
 	dir := t.TempDir()
-	r := runCLI(t, dir, "restore", "some.pxi", "-o", "out.json", "--key-file", filepath.Join(dir, "nope"))
+	r := runCLI(t, dir, "restore", "-i", "some.pxi", "-o", "out.json", "--key-file", filepath.Join(dir, "nope"))
 	assertCode(t, r, 1)
 	assertStderrContains(t, r, "failed to read key file")
 }
@@ -397,7 +400,7 @@ func TestCreateHappyPathExplicitOutput(t *testing.T) {
 	testutils.StubScript(t, "qemu-img", qemuImgStub)
 	workDir := t.TempDir()
 	cfg := writeConfig(t, workDir, nil)
-	r := runCLI(t, workDir, "create", "-c", cfg, "out.pxi")
+	r := runCLI(t, workDir, "create", "-c", cfg, "-o", "out.pxi")
 	assertCode(t, r, 0)
 	assertStderrContains(t, r, "Creating Pextra Image: out.pxi")
 	if _, err := os.Stat(filepath.Join(workDir, "out.pxi.1.dar")); err != nil {
@@ -405,19 +408,19 @@ func TestCreateHappyPathExplicitOutput(t *testing.T) {
 	}
 }
 
-func TestCreateTooManyArgs(t *testing.T) {
+func TestCreateRejectsPositionalArgs(t *testing.T) {
 	dir := t.TempDir()
 	cfg := writeConfig(t, dir, nil)
-	r := runCLI(t, dir, "create", "-c", cfg, "a.pxi", "b.pxi")
+	r := runCLI(t, dir, "create", "-c", cfg, "-o", "a.pxi", "b.pxi")
 	assertCode(t, r, 1)
-	assertStderrContains(t, r, "accepts at most 1 arg(s)")
+	assertStderrContains(t, r, `unknown command "b.pxi"`)
 }
 
-func TestInfoRequiresOneArg(t *testing.T) {
+func TestInfoRequiresInputFlag(t *testing.T) {
 	workDir := t.TempDir()
 	r := runCLI(t, workDir, "info")
 	assertCode(t, r, 1)
-	assertStderrContains(t, r, "accepts 1 arg(s), received 0")
+	assertStderrContains(t, r, `required flag(s) "input" not set`)
 }
 
 func TestInfoMissingTools(t *testing.T) {
@@ -428,7 +431,7 @@ func TestInfoMissingTools(t *testing.T) {
 	}
 
 	t.Setenv("PATH", "")
-	r := runCLI(t, workDir, "info", p)
+	r := runCLI(t, workDir, "info", "-i", p)
 	assertCode(t, r, 1)
 	assertStderrContains(t, r, "environment check failed")
 }
@@ -441,7 +444,7 @@ func TestInfoHeader(t *testing.T) {
 	if err := os.WriteFile(p, []byte("stub"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := runCLI(t, workDir, "info", "--header", p)
+	r := runCLI(t, workDir, "info", "--header", "-i", p)
 	assertCode(t, r, 0)
 	assertStdoutContains(t, r, "Compression Algorithm: zstd")
 	assertStdoutContains(t, r, "Symmetric Encryption Algorithm: none")
@@ -455,7 +458,7 @@ func TestInfoHeaderJSON(t *testing.T) {
 	if err := os.WriteFile(p, []byte("stub"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := runCLI(t, workDir, "info", "--header", "--json", p)
+	r := runCLI(t, workDir, "info", "--header", "--json", "-i", p)
 	assertCode(t, r, 0)
 	var header dar.Header
 	if err := json.Unmarshal([]byte(r.stdout), &header); err != nil {
@@ -474,21 +477,21 @@ func TestInfoReadFailure(t *testing.T) {
 	if err := os.WriteFile(p, []byte("stub"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := runCLI(t, workDir, "info", p)
+	r := runCLI(t, workDir, "info", "-i", p)
 	assertCode(t, r, 1)
 	assertStderrContains(t, r, "failed to read manifest")
 }
 
 func TestRestoreRequiresConfigOutput(t *testing.T) {
 	workDir := t.TempDir()
-	r := runCLI(t, workDir, "restore", "some.pxi")
+	r := runCLI(t, workDir, "restore", "-i", "some.pxi")
 	assertCode(t, r, 1)
 	assertStderrContains(t, r, `required flag(s) "config-output" not set`)
 }
 
 func TestRestoreConcurrencyTooLow(t *testing.T) {
 	workDir := t.TempDir()
-	r := runCLI(t, workDir, "restore", "some.pxi", "-o", "out.json", "--concurrency", "0")
+	r := runCLI(t, workDir, "restore", "-i", "some.pxi", "-o", "out.json", "--concurrency", "0")
 	assertCode(t, r, 1)
 	assertStderrContains(t, r, "Concurrency must be at least 1")
 }
@@ -496,7 +499,7 @@ func TestRestoreConcurrencyTooLow(t *testing.T) {
 func TestRestoreMissingFile(t *testing.T) {
 	testutils.StubScript(t, "dar", darStub)
 	workDir := t.TempDir()
-	r := runCLI(t, workDir, "restore", filepath.Join(workDir, "missing.pxi"), "-o", "out.json")
+	r := runCLI(t, workDir, "restore", "-i", filepath.Join(workDir, "missing.pxi"), "-o", "out.json")
 	assertCode(t, r, 1)
 	assertStderrContains(t, r, "failed to prepare to restore PXI")
 	if _, err := os.Stat(filepath.Join(workDir, "out.json")); !os.IsNotExist(err) {

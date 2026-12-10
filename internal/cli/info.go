@@ -24,15 +24,16 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var infoPxiPath string
 var infoJsonOutput bool
 var infoEncryptionKey string
 var infoEncryptionKeyFile string
 var infoOnlyHeader bool
 
 var infoCmd = &cobra.Command{
-	Use:     "info <file>",
-	Args:    cobra.ExactArgs(1),
-	Example: "  pxitool info /path/to/pxi/file",
+	Use:     "info",
+	Args:    cobra.NoArgs,
+	Example: "  pxitool info -i /path/to/pxi/file",
 	Short:   "Display information about a Pextra Image (PXI)",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := createpxi.CheckEnvironment(); err != nil {
@@ -43,7 +44,7 @@ var infoCmd = &cobra.Command{
 			return err
 		}
 
-		pxiPath := args[0]
+		pxiPath := infoPxiPath
 
 		var toPrint fmt.Stringer
 		if infoOnlyHeader {
@@ -69,6 +70,10 @@ var infoCmd = &cobra.Command{
 }
 
 func init() {
+	infoCmd.Flags().StringVarP(&infoPxiPath, "input", "i", "", "Path to the PXI file to display information about")
+	infoCmd.MarkFlagRequired("input")
+	infoCmd.MarkFlagFilename("input", "pxi.1.dar")
+
 	infoCmd.Flags().BoolVarP(&infoJsonOutput, "json", "j", false, "Output information in JSON format")
 
 	infoCmd.Flags().StringVarP(&infoEncryptionKey, "key", "k", "", "Encryption key for the PXI file. Mutually exclusive with --key-file")
