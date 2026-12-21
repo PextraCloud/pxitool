@@ -21,14 +21,17 @@ import (
 	"os"
 	"os/exec"
 	"path"
+
+	"github.com/PextraCloud/pxitool/internal/utils"
 )
 
 // backupRootfsVolume backs up a container rootfs (a directory) by streaming it with `tar` into the destination
 // file.
 func backupRootfsVolume(sourcePath, volumeID, workingDirectory string) (string, error) {
 	// Clean and validate sourcePath
-	sourcePath = path.Clean(sourcePath)
-	if !isFilesystemPath(sourcePath) {
+	var ok bool
+	sourcePath, ok = utils.IsFilesystemPath(sourcePath)
+	if !ok {
 		return "", fmt.Errorf("rootfs: source path is not a valid filesystem path: %s", sourcePath)
 	} else if fi, err := os.Stat(sourcePath); err != nil {
 		return "", fmt.Errorf("rootfs: failed to stat source %s: %w", sourcePath, err)

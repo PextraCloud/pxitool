@@ -13,7 +13,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 */
-package backup
+package utils
 
 import (
 	"strings"
@@ -22,22 +22,27 @@ import (
 
 func TestIsFilesystemPath(t *testing.T) {
 	tests := []struct {
-		name string
-		path string
-		want bool
+		name     string
+		path     string
+		wantPath string
+		wantOk   bool
 	}{
-		{"valid absolute path", "/var/lib/vm/vol1", true},
-		{"root not allowed", "/", false},
-		{"dot not allowed", ".", false},
-		{"relative path", "relative/path", false},
-		{"empty path", "", false},
-		{"path too long", "/" + strings.Repeat("a", 5000), false},
+		{"valid absolute path", "/var/lib/vm/vol1", "/var/lib/vm/vol1", true},
+		{"root not allowed", "/", "", false},
+		{"dot not allowed", ".", "", false},
+		{"relative path", "relative/path", "", false},
+		{"empty path", "", "", false},
+		{"path too long", "/" + strings.Repeat("a", 5000), "", false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := isFilesystemPath(tt.path); got != tt.want {
-				t.Errorf("isFilesystemPath(%q) = %v, want %v", tt.path, got, tt.want)
+			path, ok := IsFilesystemPath(tt.path)
+			if path != tt.wantPath {
+				t.Errorf("IsFilesystemPath(%q) path = %v, want %v", tt.path, path, tt.wantPath)
+			}
+			if ok != tt.wantOk {
+				t.Errorf("IsFilesystemPath(%q) ok = %v, want %v", tt.path, ok, tt.wantOk)
 			}
 		})
 	}

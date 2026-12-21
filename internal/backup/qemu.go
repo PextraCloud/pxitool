@@ -21,32 +21,17 @@ import (
 	"os"
 	"os/exec"
 	"path"
-	"syscall"
 
+	"github.com/PextraCloud/pxitool/internal/utils"
 	"github.com/PextraCloud/pxitool/internal/volumeformat"
 )
-
-// isFilesystemPath reports whether p is a valid filesystem path.
-// Also used by rootfs.go.
-func isFilesystemPath(p string) bool {
-	if p == "." || p == "/" {
-		// Empty or root paths not allowed
-		return false
-	} else if !path.IsAbs(p) {
-		// Relative paths not allowed
-		return false
-	} else if len(p) > syscall.PathMax {
-		// Path too long
-		return false
-	}
-	return true
-}
 
 // backupQEMUVolume creates a backup of a QEMU volume.
 func backupQEMUVolume(sourcePath, volumeID, workingDirectory string) (string, error) {
 	// Clean and validate sourcePath
-	sourcePath = path.Clean(sourcePath)
-	if !isFilesystemPath(sourcePath) {
+	var ok bool
+	sourcePath, ok = utils.IsFilesystemPath(sourcePath)
+	if !ok {
 		return "", fmt.Errorf("qemu: source path is not a valid filesystem path: %s", sourcePath)
 	}
 
