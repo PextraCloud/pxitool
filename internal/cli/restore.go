@@ -80,7 +80,6 @@ func init() {
 	restoreCmd.Flags().StringToStringVarP(&restoreVolumeMap, "volume-map", "V", nil, "Specify volume ID to restore path mapping, the storage type must match the backup, e.g., vol-123=/dev/vg1/vol-123")
 
 	restoreCmd.Flags().StringVarP(&restoreConfigOutput, "config-output", "o", "", "Specify the output path for the restored JSON configuration file")
-	restoreCmd.MarkFlagRequired("config-output")
 	restoreCmd.MarkFlagFilename("config-output", "json")
 
 	restoreCmd.Flags().StringVarP(&restoreEncryptionKey, "key", "k", "", "Encryption key for the PXI file. Mutually exclusive with --key-file")

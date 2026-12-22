@@ -482,13 +482,6 @@ func TestInfoReadFailure(t *testing.T) {
 	assertStderrContains(t, r, "failed to read manifest")
 }
 
-func TestRestoreRequiresConfigOutput(t *testing.T) {
-	workDir := t.TempDir()
-	r := runCLI(t, workDir, "restore", "-i", "some.pxi")
-	assertCode(t, r, 1)
-	assertStderrContains(t, r, `required flag(s) "config-output" not set`)
-}
-
 func TestRestoreConcurrencyTooLow(t *testing.T) {
 	workDir := t.TempDir()
 	r := runCLI(t, workDir, "restore", "-i", "some.pxi", "-o", "out.json", "--concurrency", "0")
