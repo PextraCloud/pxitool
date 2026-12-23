@@ -17,43 +17,29 @@ package utils
 
 import (
 	"errors"
-	"io"
+	"fmt"
 	"os"
+	"os/exec"
+	"strings"
 	"syscall"
 )
 
-// copyFile copies a file from srcPath to destPath. It opens the source file, creates the destination file, and copies
-// the contents.
-func copyFile(srcPath, destPath string) error {
-	srcFile, err := os.Open(srcPath)
-	if err != nil {
-		return err
-	}
-	defer srcFile.Close()
-
-	destFile, err := os.Create(destPath)
-	if err != nil {
-		return err
-	}
-	defer destFile.Close()
-
-	if _, err := io.Copy(destFile, srcFile); err != nil {
-		return err
-	}
-	return destFile.Sync()
-}
-
-// Rename renames a file from srcPath to destPath using os.Rename. If the rename fails with EXDEV (cross-device
-// link), it falls back to copying the file to destPath and then deleting srcPath. Returns an error if the operation fails.
+// Rename renames a file or directory from srcPath to destPath using os.Rename. If the rename fails with EXDEV
+// (cross-device link), it falls back to copying the source to destPath with `cp -aT` (recursive, preserving
+// symlinks, permissions, ownership, timestamps, and xattrs) and then removing the source. Returns an error if
+// the operation fails.
 func Rename(srcPath, destPath string) error {
 	err := os.Rename(srcPath, destPath)
-	if err != nil && errors.Is(err, syscall.EXDEV) {
-		// If the error is EXDEV (cross-device link), fall back to copying and deleting
-		err = copyFile(srcPath, destPath)
-		if err != nil {
+	if err != nil {
+		if !errors.Is(err, syscall.EXDEV) {
 			return err
 		}
-		return os.Remove(srcPath)
+
+		// If the error is EXDEV (cross-device link), fall back to copying and deleting
+		if out, err := exec.Command("cp", "-aT", srcPath, destPath).CombinedOutput(); err != nil {
+			return fmt.Errorf("failed to copy %s to %s: %w: %s", srcPath, destPath, err, strings.TrimSpace(string(out)))
+		}
+		return os.RemoveAll(srcPath)
 	}
 	return nil
 }
