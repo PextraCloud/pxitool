@@ -16,6 +16,7 @@ limitations under the License.
 package createpxi
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -60,15 +61,20 @@ func backupVolumes(instance pxi.Instance, workingDirectory string, concurrency i
 	}
 
 	var paths []string
+	var errs []error
 	for i := 0; i < includedLen; i++ {
 		select {
 		case path := <-pathsChan:
 			paths = append(paths, path)
 		case err := <-errChan:
-			return nil, err
+			errs = append(errs, err)
 		}
 	}
 
+	// Aggregate errors that occurred during the backup process
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
 	return paths, nil
 }
 
