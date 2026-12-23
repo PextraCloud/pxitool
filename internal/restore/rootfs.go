@@ -50,27 +50,16 @@ func restoreRootfsArgs(backupPath, destPath string) []string {
 // exist, it is created.
 // Returns the path to the restored rootfs (destPath).
 func restoreRootfsVolume(backupPath, volumeID, destPath string) (string, error) {
-	// Clean and validate backupPath
-	var ok bool
-	backupPath, ok = utils.IsFilesystemPath(backupPath)
-	if !ok {
-		return "", fmt.Errorf("rootfs: backup path is not a valid filesystem path: %s", backupPath)
-	} else if fi, err := os.Stat(backupPath); err != nil {
-		return "", fmt.Errorf("rootfs: failed to stat backup %s: %w", backupPath, err)
-	} else if fi.IsDir() {
-		// Avoid extracting a directory (e.g. a staging dir) as a backup
-		return "", fmt.Errorf("rootfs: backup %s is a directory, not a tar file", backupPath)
+	var err error
+	backupPath, err = checkBackupPath(backupPath, false)
+	if err != nil {
+		return "", fmt.Errorf("rootfs: %w", err)
 	}
 
-	// Clean and validate destPath
-	destPath, ok = utils.IsFilesystemPath(destPath)
-	if !ok {
-		return "", fmt.Errorf("rootfs: destination path is not a valid filesystem path: %s", destPath)
-	} else if fi, err := os.Stat(destPath); err != nil {
-		return "", fmt.Errorf("rootfs: failed to stat destination %s: %w", destPath, err)
-	} else if !fi.IsDir() {
-		// Avoid overwriting a non-directory (e.g. file, symlink, block device)
-		return "", fmt.Errorf("rootfs: destination %s is not a directory", destPath)
+	var destPathExists bool
+	destPath, destPathExists, err = checkDestPath(destPath, true)
+	if err != nil {
+		return "", fmt.Errorf("rootfs: %w", err)
 	}
 
 	stagingDir := path.Join(destPath, names.UniqueSnapshotName("restore", 32))
@@ -86,7 +75,7 @@ func restoreRootfsVolume(backupPath, volumeID, destPath string) (string, error) 
 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	err := cmd.Run()
+	err = cmd.Run()
 
 	if err != nil {
 		if cmd.ProcessState == nil {
@@ -102,7 +91,7 @@ func restoreRootfsVolume(backupPath, volumeID, destPath string) (string, error) 
 		// tar exit 1 is non-fatal (see tar(1)): e.g. permission warnings on extract. Proceed with swap.
 	}
 
-	if _, err := os.Stat(destPath); os.IsNotExist(err) {
+	if !destPathExists {
 		// Destination does not exist, just rename staging to destPath without a swap
 		if err := utils.Rename(stagingDir, destPath); err != nil {
 			return "", fmt.Errorf("rootfs: failed to move staging %s to destination %s: %w", stagingDir, destPath, err)

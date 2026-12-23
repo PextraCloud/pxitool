@@ -37,28 +37,19 @@ func checkQEMUImage(imagePath string) error {
 
 // restoreQEMUVolume restores a QEMU image backup to destPath.
 func restoreQEMUVolume(backupPath, volumeID, destPath string) (string, error) {
-	var ok bool
-	backupPath, ok = utils.IsFilesystemPath(backupPath)
-	if !ok {
-		return "", fmt.Errorf("qemu: backup path is not a valid filesystem path: %s", backupPath)
-	} else if fi, err := os.Stat(backupPath); err != nil {
-		return "", fmt.Errorf("qemu: failed to stat backup %s: %w", backupPath, err)
-	} else if fi.IsDir() {
-		// The backup must be a file, not a directory
-		return "", fmt.Errorf("qemu: backup %s is a directory, not a file", backupPath)
+	var err error
+	backupPath, err = checkBackupPath(backupPath, false)
+	if err != nil {
+		return "", fmt.Errorf("qemu: %w", err)
 	}
 
-	destPath, ok = utils.IsFilesystemPath(destPath)
-	if !ok {
-		return "", fmt.Errorf("qemu: destination path is not a valid filesystem path: %s", destPath)
-	} else if fi, err := os.Stat(destPath); err != nil {
-		return "", fmt.Errorf("qemu: failed to stat destination %s: %w", destPath, err)
-	} else if fi.IsDir() {
-		// Avoid overwriting a directory as a destination
-		return "", fmt.Errorf("qemu: destination %s is a directory, not a file", destPath)
+	var destPathExists bool
+	destPath, destPathExists, err = checkDestPath(destPath, false)
+	if err != nil {
+		return "", fmt.Errorf("qemu: %w", err)
 	}
 
-	if _, err := os.Stat(destPath); os.IsNotExist(err) {
+	if !destPathExists {
 		// Destination does not exist, just rename the backup to the destination path
 		if err := utils.Rename(backupPath, destPath); err != nil {
 			return "", fmt.Errorf("qemu: failed to move backup %s to destination %s: %w", backupPath, destPath, err)
