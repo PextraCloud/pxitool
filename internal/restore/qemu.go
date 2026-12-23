@@ -56,9 +56,10 @@ func restoreQEMUVolume(backupPath, volumeID, destPath string) (string, error) {
 		}
 		return destPath, nil
 	}
+	destSiblingDir := path.Dir(destPath)
 
 	// Destination exists, move it aside to a temporary name before the restore, and remove it after the restore succeeds
-	oldPath := path.Join(path.Dir(destPath), names.UniqueSnapshotName("old", 32))
+	oldPath := path.Join(destSiblingDir, names.UniqueSnapshotName("old", 32))
 	if err := utils.Rename(destPath, oldPath); err != nil {
 		return "", fmt.Errorf("qemu: failed to move existing destination %s to temporary path %s: %w", destPath, oldPath, err)
 	}

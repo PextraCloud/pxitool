@@ -61,8 +61,9 @@ func restoreRootfsVolume(backupPath, volumeID, destPath string) (string, error) 
 	if err != nil {
 		return "", fmt.Errorf("rootfs: %w", err)
 	}
+	destSiblingDir := path.Dir(destPath)
 
-	stagingDir := path.Join(destPath, names.UniqueSnapshotName("restore", 32))
+	stagingDir := path.Join(destSiblingDir, names.UniqueSnapshotName("restore", 32))
 	if err := os.MkdirAll(stagingDir, 0750); err != nil {
 		return "", fmt.Errorf("rootfs: failed to create staging dir %s: %w", stagingDir, err)
 	}
@@ -99,8 +100,8 @@ func restoreRootfsVolume(backupPath, volumeID, destPath string) (string, error) 
 		return destPath, nil
 	}
 
-	// Destination exists, move it aside to a temporary name before renaming the staging tree into place.
-	oldPath := path.Join(destPath, names.UniqueSnapshotName("old", 32))
+	// Destination exists, move it aside to a sibling directory before renaming the staging tree into place.
+	oldPath := path.Join(destSiblingDir, names.UniqueSnapshotName("old", 32))
 	if err := utils.Rename(destPath, oldPath); err != nil {
 		return "", fmt.Errorf("rootfs: failed to move existing destination %s aside: %w", destPath, err)
 	}
