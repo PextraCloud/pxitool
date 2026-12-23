@@ -25,6 +25,16 @@ import (
 	"github.com/PextraCloud/pxitool/internal/utils"
 )
 
+// backupRootfsArgs returns the tar arguments for creating a rootfs backup from sourcePath.
+func backupRootfsArgs(sourcePath string) []string {
+	return utils.WithCommonTarFlags([]string{
+		"-cf", "-", ".",
+		"-C", sourcePath,
+		// Exclude temporary directories and virtual filesystems that should not be archived
+		"--exclude=/tmp", "--exclude=/var/tmp", "--exclude=/dev", "--exclude=/proc", "--exclude=/sys",
+	})
+}
+
 // backupRootfsVolume backs up a container rootfs (a directory) by streaming it with `tar` into the destination
 // file.
 func backupRootfsVolume(sourcePath, volumeID, workingDirectory string) (string, error) {
@@ -48,17 +58,8 @@ func backupRootfsVolume(sourcePath, volumeID, workingDirectory string) (string, 
 	}
 	defer dest.Close()
 
-	cmd := exec.Command("tar",
-		// Stay on the rootfs, do not archive /proc, /sys, /dev, etc.
-		"--one-file-system",
-		// Preserve permissions, sparse files, numeric owner, and ACLs
-		"-p", "--sparse", "--numeric-owner", "--acls",
-		// Preserve user.* and security.capability xattrs (file capabilities)
-		"--xattrs", "--xattrs-include=user.*", "--xattrs-include=security.capability",
-		// Ignore "file changed as we read it", "file ignored", and "xattr write failed" warnings on a live rootfs
-		"--warning=no-file-changed", "--warning=no-file-ignored", "--warning=no-xattr-write",
-		"-C", sourcePath,
-		"-cf", "-", ".")
+	args := backupRootfsArgs(sourcePath)
+	cmd := exec.Command("tar", args...)
 	// Write tar output to destination file
 	cmd.Stdout = dest
 
