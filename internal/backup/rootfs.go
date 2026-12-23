@@ -31,7 +31,7 @@ func backupRootfsArgs(sourcePath string) []string {
 		"-cf", "-",
 		"-C", sourcePath,
 		// Exclude temporary directories and virtual filesystems that should not be archived
-		"--exclude=/tmp", "--exclude=/var/tmp", "--exclude=/dev", "--exclude=/proc", "--exclude=/sys",
+		"--exclude=./tmp", "--exclude=./var/tmp", "--exclude=./dev", "--exclude=./proc", "--exclude=./sys",
 		".",
 	})
 }
