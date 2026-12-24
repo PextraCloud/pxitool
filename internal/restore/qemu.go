@@ -27,9 +27,16 @@ import (
 
 // checkQEMUImage checks the integrity of a QEMU image using qemu-img, repairing it if necessary. Returns an error if
 // the image is invalid and cannot be repaired.
+// If qemu-img exits with code 63, it means that the image format does not support checks. This will not return an error.
+// See qemu-img(1).
 func checkQEMUImage(imagePath string) error {
 	cmd := exec.Command("qemu-img", "check", "-r", "all", imagePath)
 	if output, err := cmd.CombinedOutput(); err != nil {
+		processState, ok := err.(*exec.ExitError)
+		if ok && processState.ExitCode() == 63 {
+			return nil
+		}
+
 		return fmt.Errorf("qemu: failed to check image %s: %w\nOutput:\n%s", imagePath, err, string(output))
 	}
 	return nil
